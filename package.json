@@ -1,0 +1,43 @@
+{
+  "name": "prompt-habits",
+  "version": "0.1.0",
+  "description": "Finds the prompts you keep repeating and suggests them in any MCP client",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "prompts",
+    "llm",
+    "claude",
+    "codex",
+    "suggestions"
+  ],
+  "license": "MIT",
+  "author": "Medine (https://github.com/u230709007)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/u230709007/prompt-habits.git"
+  },
+  "bugs": "https://github.com/u230709007/prompt-habits/issues",
+  "homepage": "https://github.com/u230709007/prompt-habits#readme",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": {
+    "prompt-habits": "src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0"
+  }
+}

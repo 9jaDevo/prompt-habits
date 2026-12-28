@@ -1,0 +1,64 @@
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/**
+ * @typedef {object} Entry
+ * @property {string} text
+ * @property {number} time Milliseconds since the epoch
+ * @property {string} [project]
+ * @property {string} [session]
+ */
+
+const SOURCES = [
+  {
+    path: ['.claude', 'history.jsonl'],
+    read: (line) => ({ text: line.display, time: line.timestamp, project: line.project, session: line.sessionId }),
+  },
+  {
+    path: ['.codex', 'history.jsonl'],
+    read: (line) => ({ text: line.text, time: line.ts * 1000, session: line.session_id }),
+  },
+];
+
+// Common shapes of credentials. A prompt containing one is never read into memory for suggestions.
+const SECRET =
+  /\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:password|passwd|secret|token|api[_ -]?key|şifre|parola)\s*[:=]\s*\S+/i;
+
+// What Claude Code leaves in place of pasted content: [Pasted text #1 +20 lines], [Image #2]
+const ATTACHMENT = /\[(?:Pasted text|Image|\.\.\.Truncated text) #\d+[^\]]*\]/g;
+
+/** Turns history lines into entries, skipping commands, secrets and lines it can't read. */
+export function parseHistory(content, read) {
+  const entries = [];
+  for (const line of content.split('\n')) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = read(JSON.parse(line));
+    } catch {
+      continue;
+    }
+    if (typeof entry.text !== 'string' || !Number.isFinite(entry.time)) continue;
+    const text = entry.text.replace(ATTACHMENT, ' ').trim();
+    // Slash commands and ! shell commands are already one keystroke away.
+    if (!text || /^[/!]/.test(text) || SECRET.test(text)) continue;
+    entries.push({ ...entry, text });
+  }
+  return entries;
+}
+
+/** Reads every history file that exists on this computer. */
+export async function loadHistory({ home = homedir() } = {}) {
+  const lists = await Promise.all(
+    SOURCES.map(async ({ path, read }) => {
+      try {
+        return parseHistory(await readFile(join(home, ...path), 'utf8'), read);
+      } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      }
+    }),
+  );
+  return lists.flat();
+}
