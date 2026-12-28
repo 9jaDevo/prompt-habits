@@ -42,6 +42,15 @@ test('keyOf joins wordings that ask for the same thing', () => {
   assert.equal(keyOf('testleri çalıştır'), keyOf('knk testleri çalıştır lütfen'));
 });
 
+test('keyOf joins dotted Turkish capital I with lowercase i', () => {
+  const key = keyOf('incele bu dosyayı');
+  assert.equal(keyOf('İncele bu dosyayı'), key);
+  assert.equal(keyOf('I\u0307ncele bu dosyayı'), key);
+  assert.equal(keyOf('i\u0307ncele bu dosyayı'), key);
+  assert.notEqual(keyOf('ıncele bu dosyayı'), key);
+  assert.notEqual(keyOf('incele bu dosyayi'), key);
+});
+
 test('keyOf keeps opposites apart', () => {
   assert.notEqual(keyOf('enable dark mode'), keyOf('disable dark mode'));
   assert.notEqual(keyOf('commit and push'), keyOf("commit but don't push"));
