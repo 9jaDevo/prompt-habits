@@ -22,8 +22,25 @@ const SOURCES = [
 ];
 
 // Common shapes of credentials. A prompt containing one is never read into memory for suggestions.
-const SECRET =
-  /\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(?:password|passwd|secret|token|api[_ -]?key|şifre|parola)\s*[:=]\s*\S+/i;
+const SECRET = new RegExp(
+  [
+    /\b(?:sk|pk|rk)[-_][\w-]{16,}/,
+    /\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bglpat-[\w-]{16,}/,
+    /\bhf_\w{20,}|\bnpm_\w{20,}/,
+    /\bxox[abprs]-[\w-]{10,}/,
+    /\bAKIA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}/,
+    /\beyJ[\w-]{10,}\.[\w-]{10,}/,
+    /-----BEGIN [A-Z ]*PRIVATE KEY/,
+    // postgres://user:pass@host
+    /\b[a-z][a-z\d+.-]*:\/\/[^\s/:@]*:[^\s/@]+@/,
+    // The digit keeps "bearer authentication-middleware" out.
+    /\bbearer\s+(?=\S*\d)[\w.~+/=-]{16,}/,
+    /\b(?:password|passwd|secret|token|api[_ -]?key|şifre|parola)\s*[:=]\s*\S+/,
+  ]
+    .map((pattern) => pattern.source)
+    .join('|'),
+  'i',
+);
 
 // What Claude Code leaves in place of pasted content: [Pasted text #1 +20 lines], [Image #2]
 const ATTACHMENT = /\[(?:Pasted text|Image|\.\.\.Truncated text) #\d+[^\]]*\]/g;
