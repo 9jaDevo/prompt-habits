@@ -47,7 +47,8 @@ export function fillTemplate(template, values = {}) {
   );
 }
 
-const wordsOf = (text) => text.normalize('NFKC').toLowerCase().match(/\{\w+\}|[\p{L}\p{M}\p{N}]+/gu) ?? [];
+// Lowercasing Turkish capital İ adds a combining dot; fold it without changing dotless ı.
+const wordsOf = (text) => text.normalize('NFKC').toLowerCase().replace(/i\u0307/g, 'i').match(/\{\w+\}|[\p{L}\p{M}\p{N}]+/gu) ?? [];
 
 /** Two prompts with the same key are the same habit. Empty when the prompt is too short to be one. */
 export function keyOf(text) {
