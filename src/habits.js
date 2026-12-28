@@ -8,6 +8,8 @@ const SAME_SITTING = 30 * 60 * 1000;
 const VARIABLES = [
   ['url', /https?:\/\/[^\s"'<>)]+/gu],
   ['text', /"[^"\n]+"|`[^`\n]+`|“[^”\n]+”/gu],
+  // Match a drive or UNC path before the filename alone can become a placeholder.
+  ['path', /(?<![\p{L}\p{N}_/\\])(?:[A-Za-z]:[\\/]|\\\\[\p{L}\p{N}_.-]+\\)[\p{L}\p{M}\p{N}_.@/\\-]+(?<![.@])/gu],
   // Needs a leading slash, two slashes or a file extension, so that "and/or" stays text.
   ['path', /(?<![\p{L}\p{N}/])(?:(?:~|\.{1,2})?\/(?:[\w.@-]+\/)*[\w.@-]*\w|(?:[\w.@-]+\/){2,}[\w.@-]*\w|(?:[\w.@-]+\/)?[\w-]+\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|cs|cpp|c|h|css|html|json|ya?ml|toml|md|sql|sh)\b)/gu],
   // Match whole versions before numbers, but leave four-part addresses alone.
