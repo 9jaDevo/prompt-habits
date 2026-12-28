@@ -24,6 +24,24 @@ test('toTemplate replaces the parts that change', () => {
   assert.equal(toTemplate('compare 1 and 2'), 'compare {number} and {number2}');
 });
 
+test('Windows paths in different folders count toward one habit', () => {
+  const prompts = ['open C:\\src\\app\\main.js', 'open d:\\work\\other.js', 'open E:/data/2026-12-28.md'];
+  const [habit] = habitsOf(daily(prompts, 1));
+  assert.equal(habit?.text, 'open {path}');
+  assert.equal(habit.uses, 3);
+  assert.equal(fillTemplate(habit.text, { path: 'F:\\new\\lib.js' }), 'open F:\\new\\lib.js');
+});
+
+test('Windows paths keep their position alongside other arguments', () => {
+  assert.equal(toTemplate('open C:\\src\\app\\main.js'), 'open {path}');
+  assert.equal(
+    toTemplate('copy ./notes to \\\\server\\share\\Özet.md and C:\\build\\1.2.3\\README.'),
+    'copy {path} to {path2} and {path3}.',
+  );
+  assert.equal(toTemplate('see "D:\\my files\\a.js" and https://example.org/C:/src'), 'see {text} and {url}');
+  assert.equal(toTemplate('use C: drive and \\n for newlines'), 'use C: drive and \\n for newlines');
+});
+
 test('a version or date takes one argument', () => {
   assert.equal(toTemplate('bump to 1.2.3'), 'bump to {version}');
   assert.equal(toTemplate('summarize 2026-12-28'), 'summarize {date}');
