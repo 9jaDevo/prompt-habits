@@ -5,19 +5,54 @@ import { keyOf } from './habits.js';
 
 export const defaultStorePath = (home = homedir()) => join(home, '.prompt-habits', 'store.json');
 
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isStore = (data) =>
+  isObject(data) &&
+  (data.saved === undefined || isObject(data.saved)) &&
+  (data.hidden === undefined || Array.isArray(data.hidden));
+
+/** Reads the store. A damaged file is set aside, so that nothing in it is overwritten. */
+async function readStore(path) {
+  const empty = { saved: {}, hidden: [] };
+  let content;
+  try {
+    content = await readFile(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return empty;
+    throw new Error(`Can't read ${path}: ${error.message}`, { cause: error });
+  }
+  try {
+    const data = JSON.parse(content);
+    if (isStore(data)) return { ...empty, ...data };
+  } catch {
+    // Handled below, like valid JSON of the wrong shape.
+  }
+  const aside = `${path}.${Date.now()}.bad`;
+  await rename(path, aside);
+  // stdout belongs to the MCP protocol.
+  console.error(`${path} is damaged, so saved prompts were not loaded. The file was moved to ${aside}`);
+  return empty;
+}
+
 /** Prompts the person saved or hid on purpose. Everything else is derived from history. */
 export async function openStore(path = defaultStorePath()) {
-  let data = { saved: {}, hidden: [] };
-  try {
-    data = { ...data, ...JSON.parse(await readFile(path, 'utf8')) };
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw new Error(`Can't read ${path}: ${error.message}`, { cause: error });
-  }
+  let data = await readStore(path);
+  let queue = Promise.resolve();
 
-  const write = async () => {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(`${path}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
-    await rename(`${path}.tmp`, path);
+  /** Applies a change to the file as it is now, since another client may have written to it. */
+  const update = (change) => {
+    const result = queue.then(async () => {
+      const latest = await readStore(path);
+      change(latest);
+      const temporary = `${path}.${process.pid}.tmp`;
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(temporary, JSON.stringify(latest, null, 2), { mode: 0o600 });
+      await rename(temporary, path);
+      data = latest;
+    });
+    // A failed write is reported to its caller, and must not block the next one.
+    queue = result.catch(() => {});
+    return result;
   };
 
   return {
@@ -25,19 +60,19 @@ export async function openStore(path = defaultStorePath()) {
       return Object.entries(data.saved).map(([name, text]) => ({ name, text }));
     },
     isHidden: (text) => data.hidden.includes(keyOf(text)),
-    async save(name, text) {
-      data.saved[name] = text;
-      data.hidden = data.hidden.filter((id) => id !== keyOf(text));
-      await write();
-    },
+    save: (name, text) =>
+      update((latest) => {
+        latest.saved[name] = text;
+        latest.hidden = latest.hidden.filter((id) => id !== keyOf(text));
+      }),
     /** Forgets a saved prompt, or stops suggesting one found in history. */
-    async hide(text) {
-      const id = keyOf(text);
-      for (const [name, saved] of Object.entries(data.saved)) {
-        if (name === text || saved === text) delete data.saved[name];
-      }
-      if (id && !data.hidden.includes(id)) data.hidden.push(id);
-      await write();
-    },
+    hide: (text) =>
+      update((latest) => {
+        const id = keyOf(text);
+        for (const [name, saved] of Object.entries(latest.saved)) {
+          if (name === text || saved === text) delete latest.saved[name];
+        }
+        if (id && !latest.hidden.includes(id)) latest.hidden.push(id);
+      }),
   };
 }
