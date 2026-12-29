@@ -158,3 +158,34 @@ test('stays fast on a long history', () => {
   assert.equal(habitsOf(entries).length, 9000);
   assert.ok(performance.now() - start < 5000);
 });
+
+test('suggest counts a project and its nested folders together', () => {
+  const habits = habitsOf([
+    ...daily(['run all tests'], 5, { project: '/work/application' }),
+    ...daily(['build the docs'], 2, { project: '/work/app/api' }),
+    ...daily(['build the docs'], 2, { project: '/work/app' }),
+    ...daily(['build the docs'], 1, { project: '/work/app/ui' }),
+  ]);
+  const [here, other] = suggest(habits, { project: '/work/app' });
+  assert.equal(here.text, 'build the docs');
+  assert.equal(here.reason, 'used 5 times, 5 in this project');
+  assert.equal(other.reason, 'used 5 times');
+
+  const nested = suggest(habits, { project: '/work/app/api/' });
+  assert.equal(nested[0].reason, 'used 5 times, 4 in this project');
+});
+
+test('project matching uses path boundaries on both platforms without guessing relative paths', () => {
+  const habits = habitsOf([
+    ...daily(['build the docs'], 3, { project: 'C:\\Work\\App\\api' }),
+    ...daily(['run all tests'], 3, { project: 'C:\\Work\\Application' }),
+    ...daily(['check build logs'], 3, { project: 'D:\\Work\\App\\api' }),
+    ...daily(['inspect output'], 3, { project: 'app' }),
+    ...daily(['check release notes'], 3, { project: 123 }),
+  ]);
+  const found = suggest(habits, { project: 'c:/work/app' });
+  assert.equal(found[0].text, 'build the docs');
+  assert.equal(found[0].reason, 'used 3 times, 3 in this project');
+  assert.ok(found.slice(1).every((entry) => entry.reason === 'used 3 times'));
+  assert.ok(!suggest(habits, { project: 'app/sub' }).some((entry) => entry.reason.includes('in this project')));
+});
