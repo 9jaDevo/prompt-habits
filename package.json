@@ -20,7 +20,10 @@
   "bugs": "https://github.com/u230709007/prompt-habits/issues",
   "homepage": "https://github.com/u230709007/prompt-habits#readme",
   "type": "module",
-  "exports": "./src/index.js",
+  "exports": {
+    "types": "./src/index.d.ts",
+    "default": "./src/index.js"
+  },
   "bin": {
     "prompt-habits": "src/cli.js"
   },
@@ -31,13 +34,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test && npm run test:types",
+    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 type-tests/consumer.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.6.0"
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3"
   }
 }
