@@ -10,7 +10,10 @@ export interface Entry {
 
 export interface Habit {
   id: string;
+  /** The most used wording. */
   text: string;
+  /** Every wording, most used first. */
+  wordings: string[];
   uses: number;
   lastUsed: number;
   strength: number;

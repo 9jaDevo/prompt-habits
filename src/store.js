@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { keyOf } from './habits.js';
+import { keyOf, literalKeyOf } from './habits.js';
 
 export const defaultStorePath = (home = homedir()) => join(home, '.prompt-habits', 'store.json');
 
@@ -36,7 +36,7 @@ async function readStore(path) {
 
 // Older stores counted each date or version as three numbers, shifting any later numbers too.
 function hiddenKeys(text) {
-  const id = keyOf(text);
+  const id = literalKeyOf(text);
   const expanded = id.replace(/\{(?:date|version)\d*\}/g, '{number} {number} {number}');
   if (expanded === id) return [id];
   let n = 0;
@@ -50,11 +50,17 @@ function hiddenKeys(text) {
 // Older keys kept a Turkish number ending as a separate word, without
 // the apostrophe. The most common wording may now have a different ending.
 function matchesHidden(text) {
+  const key = keyOf(text);
   const keys = hiddenKeys(text);
-  if (!/(?:\d|\{number\d*\})['’]/u.test(text)) return (id) => keys.includes(id);
-  return (id) => keys.includes(id) || (
-    typeof id === 'string' && keys.includes(id.replace(/(\{number\d*\}) y?[ıiuü](?= |$)/gu, '$1'))
-  );
+  const hasEnding = /(?:\d|\{number\d*\})['’]/u.test(text);
+  return (id) => {
+    if (typeof id !== 'string') return false;
+    if (id === key || keys.includes(id)) return true;
+    // Keys that start with ~ already hold the meaning. Older ones hold words in one language.
+    if (id.startsWith('~')) return false;
+    const plain = hasEnding ? id.replace(/(\{number\d*\}) y?[ıiuü](?= |$)/gu, '$1') : id;
+    return keys.includes(plain) || keyOf(plain) === key;
+  };
 }
 
 /** Prompts the person saved or hid on purpose. Everything else is derived from history. */

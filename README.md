@@ -6,6 +6,7 @@ Finds the prompts you keep repeating and suggests them inside your LLM app. It w
 
 - **Your repeated prompts become commands.** Ask for "review PR 12", "review PR 15" and "review PR 31", and you get a `review-pr-number` command that asks for the number.
 - **It knows what you usually ask next.** If you tend to say "commit and push" after "run the tests", it suggests that.
+- **It works across English and Turkish.** "run the tests" one day and "testleri çalıştır" the next count as one habit.
 - **There is nothing to set up.** It reads the history that Claude Code and Codex already keep on your computer.
 
 ## Install
@@ -84,6 +85,7 @@ suggest(habits, { draft: 'ru', after: 'fix the login bug', project: 'web', limit
 
 - Prompts are the same habit if they match after ignoring case, punctuation, plural *s*, filler words such as *please*, and the parts that change (numbers, paths, URLs, quoted text). Rewordings such as "run tests" and "check that the tests pass" are not joined.
 - A prompt counts after three uses by default. `--min-uses` accepts a positive whole number. One-word replies are ignored.
+- English and Turkish prompts are joined with a [small built-in word list](src/languages.js) of common coding requests, so nothing is sent anywhere. Listed synonyms, such as *bug* and *error*, are joined too. A prompt with more than one word that isn't on the list, apart from filler, is only matched within its own language.
 - Recent uses count more: a use loses half its weight every 30 days. Prompts used in the current project, or after the prompt you just sent, move up.
 
 No model is involved, so the same history always gives the same suggestions.
@@ -104,6 +106,7 @@ No model is involved, so the same history always gives the same suggestions.
 Sürekli tekrar ettiğin promptları bulur ve kullandığın LLM uygulamasının içinde önerir. Claude Code ve Codex'in bilgisayarında zaten tuttuğu geçmişi okur, ağa istek göndermez.
 
 - "review PR 12" ve "review PR 15" gibi istekleri tek bir komutta toplar, komut sana yalnızca numarayı sorar.
+- Aynı isteği bir gün Türkçe, bir gün İngilizce yazarsan ("testleri çalıştır", "run the tests") tek alışkanlık sayar. Bunu içindeki kelime listesiyle yapar, listede olmayan kelimelerde eşleştiremeyebilir.
 - Bir prompttan sonra genelde ne istediğini öğrenir ve onu önerir.
 
 ```sh
