@@ -171,3 +171,29 @@ test('command line completes drafts starting with mcp instead of starting the se
   });
   assert.equal(JSON.parse(stdout)[0].text, 'mcp server setup guide');
 });
+
+test('saved prompts are suggested immediately by MCP and the CLI', async (t) => {
+  const savedHome = await mkdtemp(join(tmpdir(), 'prompt-habits-saved-'));
+  t.after(() => rm(savedHome, { recursive: true, force: true }));
+  const savedEnv = { ...env, HOME: savedHome, USERPROFILE: savedHome };
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, 'mcp'], env: savedEnv }));
+  t.after(() => client.close());
+  const run = async (...args) =>
+    (await promisify(execFile)(process.execPath, [CLI, ...args], { env: savedEnv })).stdout;
+
+  const text = 'translate {text} to Turkish';
+  await call(client, 'save_prompt', { text, name: 'translation' });
+  assert.equal(await call(client, 'suggest_prompts', { draft: 'trans' }), '1. translate {text} to Turkish (saved)');
+  assert.match(await call(client, 'suggest_prompts', { draft: 'unrelated' }), /No repeated prompts/);
+
+  const found = JSON.parse(await run('--json', '--min-uses', '9', 'trans'));
+  assert.deepEqual(found.map(({ text, uses, reason }) => ({ text, uses, reason })), [{ text, uses: 0, reason: 'saved' }]);
+  assert.deepEqual(JSON.parse(await run('--json', 'unrelated')), []);
+
+  await call(client, 'save_prompt', { text, name: 'translation-alias' });
+  assert.equal(await call(client, 'suggest_prompts', { draft: 'trans' }), '1. translate {text} to Turkish (saved)');
+  await call(client, 'hide_prompt', { text });
+  assert.match(await call(client, 'suggest_prompts', { draft: 'trans' }), /No repeated prompts/);
+  assert.deepEqual(JSON.parse(await run('--json', 'trans')), []);
+});

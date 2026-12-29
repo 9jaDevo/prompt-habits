@@ -215,3 +215,19 @@ test('project matching uses path boundaries on both platforms without guessing r
   assert.ok(found.slice(1).every((entry) => entry.reason === 'used 3 times'));
   assert.ok(!suggest(habits, { project: 'app/sub' }).some((entry) => entry.reason.includes('in this project')));
 });
+
+test('saved suggestions take precedence and do not duplicate an equivalent history habit', () => {
+  const habits = findHabits([
+    { text: 'review PR 1', time: 1 },
+    { text: 'review PR 2', time: 2 },
+    { text: 'review PR 3', time: 3 },
+  ], { now: 3 });
+  const saved = ['review PR {number}', 'write release notes', 'write release notes'];
+  assert.deepEqual(suggest(habits, { saved }).map(({ text, reason }) => ({ text, reason })), [
+    { text: 'review PR {number}', reason: 'saved' },
+    { text: 'write release notes', reason: 'saved' },
+  ]);
+  assert.equal(suggest(habits, { saved, limit: 1 }).length, 1);
+  assert.deepEqual(suggest(habits, { saved, draft: 'release' }).map(({ text }) => text), ['write release notes']);
+  assert.deepEqual(suggest(habits, { saved, after: 'review PR 4' }).map(({ text }) => text), ['write release notes']);
+});
