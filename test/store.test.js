@@ -73,6 +73,14 @@ test('keeps changes made by another client', async (t) => {
   assert.ok(store.isHidden('write a poem'));
 });
 
+test('save returns the prompt it replaced, also when another client saved it', async (t) => {
+  const { path } = await setUp(t);
+  const [first, second] = [await openStore(path), await openStore(path)];
+  assert.equal(await first.save('check', 'run the tests'), undefined);
+  assert.equal(await second.save('check', 'run the linter'), 'run the tests');
+  assert.equal(await first.save('constructor', 'write a class'), undefined);
+});
+
 test('keeps every change made at the same time in one client', async (t) => {
   const { folder, path } = await setUp(t);
   const store = await openStore(path);

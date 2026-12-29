@@ -104,6 +104,20 @@ test('suggests, saves and hides over MCP', async () => {
   assert.deepEqual(store.saved, {});
 });
 
+test('saving over another prompt says what was replaced', async (t) => {
+  const client = await connect();
+  t.after(() => client.close());
+  const save = (text) => call(client, 'save_prompt', { text, name: 'explain-this' });
+
+  // The name belongs to a command from history first, then to a saved prompt.
+  assert.equal(await save('explain this error'), 'Saved as "explain-this". It replaced: explain this');
+  assert.equal(await save('explain this file'), 'Saved as "explain-this". It replaced: explain this error');
+  assert.equal(await save('explain this file'), 'Saved as "explain-this".');
+  await call(client, 'hide_prompt', { text: 'explain-this' });
+  assert.equal(await save('explain this diff'), 'Saved as "explain-this".');
+  await call(client, 'hide_prompt', { text: 'explain-this' });
+});
+
 test('hiding a typo leaves saved prompts and the hidden list unchanged', async (t) => {
   const client = await connect();
   t.after(() => client.close());

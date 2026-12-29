@@ -93,10 +93,13 @@ export async function createServer({
     },
     async ({ text, name }) => {
       const command = toName(name ?? text);
-      await store.save(command, text);
+      // The name may belong to a saved prompt or to a command made from history.
+      const previous =
+        (await store.save(command, text)) ?? (commands.has(command) ? commandText.get(command) : undefined);
       taken.add(command);
       addCommand(command, text, `Saved: ${text}`);
-      return reply(`Saved as "${command}".`);
+      const replaced = previous === undefined || previous === text ? '' : ` It replaced: ${previous}`;
+      return reply(`Saved as "${command}".${replaced}`);
     },
   );
 

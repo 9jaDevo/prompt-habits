@@ -89,12 +89,17 @@ export async function openStore(path = defaultStorePath()) {
       return Object.entries(data.saved).map(([name, text]) => ({ name, text }));
     },
     isHidden: (text) => data.hidden.some(matchesHidden(text)),
-    save: (name, text) =>
-      update((latest) => {
+    /** Returns the text that was saved under this name before, if any. */
+    save: async (name, text) => {
+      let previous;
+      await update((latest) => {
+        if (Object.hasOwn(latest.saved, name)) previous = latest.saved[name];
         latest.saved[name] = text;
         const matches = matchesHidden(text);
         latest.hidden = latest.hidden.filter((id) => !matches(id));
-      }),
+      });
+      return previous;
+    },
     /** Forgets a saved prompt, or stops suggesting one found in history. */
     hide: (text) =>
       update((latest) => {
