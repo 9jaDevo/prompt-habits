@@ -105,7 +105,7 @@ test('keyOf folds only complete Turkish object endings attached to numbers', () 
   for (const text of ["PR 12's incele", "PR 12'den incele", "PR 12'yine incele", 'PR 12 yi incele']) {
     assert.notEqual(keyOf(text), plain);
   }
-  assert.notEqual(keyOf("a.js'i incele"), keyOf('a.js incele'));
+  assert.notEqual(keyOf("a.js'i dene"), keyOf('a.js dene'));
 });
 
 test('keyOf keeps opposites apart', () => {

@@ -1,3 +1,5 @@
+import { meaningOf } from './languages.js';
+
 /** @typedef {import('./history.js').Entry} Entry */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -61,6 +63,12 @@ const wordsOf = (text) => tokenize(foldCase(text));
 
 /** Two prompts with the same key are the same habit. Empty when the prompt is too short to be one. */
 export function keyOf(text) {
+  const literal = literalKeyOf(text);
+  return literal && (meaningOf(foldCase(toTemplate(text)), FILLER) ?? literal);
+}
+
+/** The key from the words as written, which doesn't match across languages. */
+export function literalKeyOf(text) {
   // The Turkish accusative ending depends on the number (12'yi, 15'i).
   // Ignore it only in the grouping key, keeping the displayed template intact.
   const template = foldCase(toTemplate(text));
@@ -73,7 +81,11 @@ export function keyOf(text) {
     .join(' ');
 }
 
-const mostCommon = (counts) => [...counts].sort((a, b) => b[1] - a[1])[0][0];
+/** All wordings of a habit, most used first. */
+function describe(counts) {
+  const wordings = [...counts].sort((a, b) => b[1] - a[1]).map(([wording]) => wording);
+  return { text: wordings[0], wordings };
+}
 const increment = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 
 /**
@@ -108,7 +120,7 @@ export function findHabits(entries, { minUses = DEFAULT_MIN_USES, now = Date.now
 
   return [...groups]
     .filter(([, group]) => group.uses >= minUses)
-    .map(([id, { templates, ...group }]) => ({ id, text: mostCommon(templates), ...group }))
+    .map(([id, { templates, ...group }]) => ({ id, ...describe(templates), ...group }))
     .sort((a, b) => b.strength - a.strength);
 }
 
@@ -124,17 +136,21 @@ export function suggest(habits, { draft = '', after = '', project, limit = 5 } =
 
   return habits
     .filter((habit) => habit.id !== previous)
-    .filter((habit) => {
-      const words = wordsOf(habit.text);
-      return typed.every((part) => words.some((word) => word.startsWith(part)));
+    .flatMap((habit) => {
+      // Complete a draft in the wording, and so the language, that it was started in.
+      const text = (habit.wordings ?? [habit.text]).find((wording) => {
+        const words = wordsOf(wording);
+        return typed.every((part) => words.some((word) => word.startsWith(part)));
+      });
+      return text === undefined ? [] : [{ habit, text }];
     })
-    .map((habit) => {
+    .map(({ habit, text }) => {
       const followed = previous ? (habit.after.get(previous) ?? 0) : 0;
       const here = project ? (habit.projects.get(project) ?? 0) : 0;
       // One coincidence shouldn't outrank an established habit.
       const followRate = followed >= 2 ? Math.min(1, followed / (usesOf.get(previous) ?? followed)) : 0;
       return {
-        text: habit.text,
+        text,
         uses: habit.uses,
         score: habit.strength * (1 + here / habit.uses) * (1 + 9 * followRate),
         reason: followRate
