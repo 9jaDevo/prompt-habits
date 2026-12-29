@@ -1,3 +1,4 @@
+import { posix, win32 } from 'node:path';
 import { meaningOf } from './languages.js';
 
 /** @typedef {import('./history.js').Entry} Entry */
@@ -124,6 +125,21 @@ export function findHabits(entries, { minUses = DEFAULT_MIN_USES, now = Date.now
     .sort((a, b) => b.strength - a.strength);
 }
 
+// Compare path components rather than prefixes. Histories may contain Windows
+// paths even when they are read on another OS; do not consult the filesystem.
+const pathStyle = (path) => /^(?:[a-z]:[\\/]|\\\\|\/\/[^/]+\/[^/]+)/i.test(path) ? win32 : posix;
+function relatedProjects(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (a === b) return true;
+  const style = pathStyle(a);
+  if (style !== pathStyle(b) || !style.isAbsolute(a) || !style.isAbsolute(b)) return false;
+  const inside = (parent, child) => {
+    const relative = style.relative(parent, child);
+    return relative === '' || (!style.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${style.sep}`));
+  };
+  return inside(a, b) || inside(b, a);
+}
+
 /**
  * Picks the habits that fit the moment.
  * @param {ReturnType<typeof findHabits>} habits
@@ -146,7 +162,9 @@ export function suggest(habits, { draft = '', after = '', project, limit = 5 } =
     })
     .map(({ habit, text }) => {
       const followed = previous ? (habit.after.get(previous) ?? 0) : 0;
-      const here = project ? (habit.projects.get(project) ?? 0) : 0;
+      const here = project
+        ? [...habit.projects].reduce((total, [path, uses]) => total + (relatedProjects(project, path) ? uses : 0), 0)
+        : 0;
       // One coincidence shouldn't outrank an established habit.
       const followRate = followed >= 2 ? Math.min(1, followed / (usesOf.get(previous) ?? followed)) : 0;
       return {
